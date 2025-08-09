@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Studio Don 123 - AI Afbeeldingen</title>
+    <!-- Laad de Tailwind CSS CDN voor eenvoudige styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Gebruik een schone, moderne lettertypefamilie */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+    <div class="w-full max-w-4xl bg-white rounded-2xl shadow-xl p-8 space-y-8">
+        <!-- App titel -->
+        <h1 class="text-4xl font-extrabold text-gray-900 text-center">
+            Studio Don 123
+        </h1>
+        <p class="text-center text-gray-600">
+            Genereer nieuwe afbeeldingen of upload je eigen foto's om ze te bewerken met AI.
+        </p>
+
+        <!-- Container voor de twee functionaliteiten -->
+        <div class="grid md:grid-cols-2 gap-8">
+            <!-- Sectie voor AI Afbeeldingen Genereren -->
+            <div class="space-y-4">
+                <h2 class="text-2xl font-bold text-gray-800">1. Afbeelding Genereren</h2>
+                <div class="flex flex-col gap-4">
+                    <input
+                        id="prompt-input"
+                        type="text"
+                        placeholder="Omschrijf de afbeelding die je wilt maken..."
+                        class="flex-grow p-4 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
+                    />
+                    <button
+                        id="generate-button"
+                        class="px-6 py-4 rounded-xl font-semibold text-white transition-all duration-300 bg-indigo-600 hover:bg-indigo-700 active:scale-95"
+                    >
+                        Maak Afbeelding
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sectie voor AI Afbeeldingen Bewerken -->
+            <div class="space-y-4">
+                <h2 class="text-2xl font-bold text-gray-800">2. Afbeelding Bewerken</h2>
+                <div class="flex flex-col gap-4">
+                    <input
+                        id="upload-input"
+                        type="file"
+                        accept="image/*"
+                        class="p-4 border border-gray-300 rounded-xl bg-white text-gray-700 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-600 hover:file:bg-indigo-100 transition duration-300"
+                    />
+                    <button
+                        id="edit-button"
+                        class="px-6 py-4 rounded-xl font-semibold text-white transition-all duration-300 bg-emerald-600 hover:bg-emerald-700 active:scale-95 disabled:bg-gray-400"
+                        disabled
+                    >
+                        Bewerk met AI
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Display gebied voor de afbeelding, laadstatus of foutmelding -->
+        <div id="result-container" class="min-h-[400px] flex items-center justify-center bg-gray-50 border border-dashed border-gray-300 rounded-xl p-4 mt-8">
+            <p id="placeholder-text" class="text-gray-400 text-center">
+                Je gegenereerde of bewerkte afbeelding verschijnt hier.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Selecteer de DOM-elementen
+        const promptInput = document.getElementById('prompt-input');
+        const generateButton = document.getElementById('generate-button');
+        const uploadInput = document.getElementById('upload-input');
+        const editButton = document.getElementById('edit-button');
+        const resultContainer = document.getElementById('result-container');
+
+        let uploadedImageBase64 = null;
+
+        // Functie om de laadstatus te tonen
+        function showLoading(message) {
+            resultContainer.innerHTML = `
+                <div class="flex flex-col items-center">
+                    <div class="w-12 h-12 border-4 border-t-4 border-gray-200 border-t-indigo-500 rounded-full animate-spin"></div>
+                    <p class="mt-3 text-gray-500">${message}</p>
+                </div>
+            `;
+        }
+        
+        // Functie om een foutmelding te tonen
+        function showError(message) {
+            resultContainer.innerHTML = `<p class="text-red-500 text-center p-4 rounded-lg bg-red-50">Er is een fout opgetreden: ${message}</p>`;
+        }
+
+        // Functie om de gegenereerde of bewerkte afbeelding te tonen
+        function showImage(imageUrl) {
+            resultContainer.innerHTML = `<img src="${imageUrl}" alt="AI Resultaat" class="max-w-full max-h-[500px] rounded-lg shadow-md" />`;
+        }
+
+        // Functie om een afbeelding te genereren op basis van tekst
+        async function generateImageFromPrompt() {
+            const prompt = promptInput.value.trim();
+            if (!prompt) {
+                showError('Voer een omschrijving in om een afbeelding te maken.');
+                return;
+            }
+
+            showLoading('Afbeelding wordt gegenereerd...');
+            generateButton.disabled = true;
+            editButton.disabled = true;
+
+            try {
+                const payload = { 
+                    instances: [{ prompt: prompt }], 
+                    parameters: { "sampleCount": 1 } 
+                };
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (!response.ok) {
+                    throw new Error('De API-aanroep voor generatie is mislukt.');
+                }
+                
+                const result = await response.json();
+                const base64Data = result?.predictions?.[0]?.bytesBase64Encoded;
+                if (base64Data) {
+                    showImage(`data:image/png;base64,${base64Data}`);
+                } else {
+                    throw new Error('Geen afbeelding gevonden in de AI-respons.');
+                }
+            } catch (e) {
+                console.error('Fout bij het genereren van de afbeelding:', e);
+                showError(e.message);
+            } finally {
+                generateButton.disabled = false;
+                if (uploadedImageBase64) {
+                    editButton.disabled = false;
+                }
+            }
+        }
+        
+        // Functie om de geüploade afbeelding te bewerken met AI
+        async function editUploadedImage() {
+            if (!uploadedImageBase64) {
+                showError('Upload eerst een afbeelding om te bewerken.');
+                return;
+            }
+
+            showLoading('Afbeelding wordt bewerkt met AI...');
+            generateButton.disabled = true;
+            editButton.disabled = true;
+
+            try {
+                // Splits de Base64-string om alleen de data te behouden
+                const base64Data = uploadedImageBase64.split(',')[1];
+                
+                // Prompt voor de bewerking
+                const userPrompt = "Verbeter de kwaliteit, kleuren en details van deze afbeelding.";
+                
+                const payload = {
+                    contents: [
+                        {
+                            role: "user",
+                            parts: [
+                                { text: userPrompt },
+                                {
+                                    inlineData: {
+                                        mimeType: "image/jpeg", // We nemen aan dat het een JPEG is voor deze demo
+                                        data: base64Data
+                                    }
+                                }
+                            ]
+                        }
+                    ],
+                    generationConfig: {
+                        responseModalities: ["IMAGE", "TEXT"],
+                    }
+                };
+
+                const apiKey = ""; // Canvas zorgt voor de API-sleutel
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error('De API-aanroep voor bewerking is mislukt.');
+                }
+                
+                const result = await response.json();
+                
+                // Zoek de Base64-data van de bewerkte afbeelding in de respons
+                const editedImageBase64 = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+
+                if (editedImageBase64) {
+                    showImage(`data:image/png;base64,${editedImageBase64}`);
+                } else {
+                    throw new Error('Geen bewerkte afbeelding gevonden in de AI-respons.');
+                }
+            } catch (e) {
+                console.error('Fout bij het bewerken van de afbeelding:', e);
+                showError(e.message);
+            } finally {
+                generateButton.disabled = false;
+                editButton.disabled = false;
+            }
+        }
+
+        // Event listener voor het uploaden van een bestand
+        uploadInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    uploadedImageBase64 = e.target.result;
+                    showImage(uploadedImageBase64);
+                    editButton.disabled = false; // Schakel de bewerkknop in na upload
+                };
+                reader.readAsDataURL(file);
+            } else {
+                uploadedImageBase64 = null;
+                editButton.disabled = true; // Schakel de knop uit als er geen bestand is
+            }
+        });
+
+        // Event listeners voor de knoppen
+        generateButton.addEventListener('click', generateImageFromPrompt);
+        editButton.addEventListener('click', editUploadedImage);
+        
+        // Event listener voor 'Enter' op de tekst-prompt
+        promptInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                generateImageFromPrompt();
+            }
+        });
+    </script>
+</body>
+</html>
